@@ -1,0 +1,13 @@
+# datos y scripts: solo en esta PC (los repos son publicos)
+datos/
+sql/
+_*
+sql/
+*.py
+*.md
+!README.md
+*.json
+*.xlsx
+*.log
+*.vbs
+lector_capex.log

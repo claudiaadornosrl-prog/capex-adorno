@@ -765,14 +765,14 @@ body .ab-banner[data-modulo="capex"] { --ab-c: #5B6E3E; }
   (function(){ var m = document.querySelector('.ab-banner .ab-moneda'); if (m && !m.innerHTML.trim()) m.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21v-12l5 4v-4l5 4h4M19 21v-8l-1.436 -9.574a.5 .5 0 0 0 -.495 -.426h-1.145a.5 .5 0 0 0 -.494 .418l-1.43 8.582M9 17h1M14 17h1"/></svg>'; })();</script>
   <main>
     <section id="content-proyectos" class="tab-content active">
-      <div class="barra"><span class="mon" data-mon></span><span class="sp"></span></div>
+      <div class="barra"><span class="mon" data-mon></span><span class="sp"></span><button class="btn primary" onclick="editarInv()"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>Nueva inversión</button></div>
       <div class="kpis" id="p-kpis"></div>
       <div class="proys" id="p-curso"></div>
       <div class="card"><h3>Todas las inversiones</h3><div class="mini" style="margin-bottom:8px;color:#475569">Tocá un renglón para ver el detalle. Los pesos de distintos años no se comparan entre sí: para eso están los dólares.</div>
         <div class="tabla-wrap"><table id="p-tabla"><thead><tr><th>Local</th><th>Inversión</th><th>Estado</th><th>Primer pago</th><th>Último pago</th><th class="num">Meses</th><th class="num">Comprob.</th><th class="num">Pesos</th><th class="num">Dólares</th></tr></thead><tbody></tbody></table></div></div>
     </section>
     <section id="content-detalle" class="tab-content">
-      <div class="barra"><label class="pil"><svg class="ico" viewBox="0 0 24 24"><path d="M3 21h18M5 21V9l5 4V9l5 4h4v8"/></svg><span id="d-nom"></span><select class="over" id="d-sel" aria-label="Elegir la inversión" onchange="abrirInv(+this.value)"></select></label><span class="mon" data-mon></span><span class="sp"></span><a class="lk" id="d-carp" target="_blank" rel="noopener"></a><button class="btn primary ico" title="Cargar un gasto sin comprobante" aria-label="Cargar un gasto sin comprobante" onclick="editar(null)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button></div>
+      <div class="barra"><label class="pil"><svg class="ico" viewBox="0 0 24 24"><path d="M3 21h18M5 21V9l5 4V9l5 4h4v8"/></svg><span id="d-nom"></span><select class="over" id="d-sel" aria-label="Elegir la inversión" onchange="abrirInv(+this.value)"></select></label><span class="mon" data-mon></span><span class="sp"></span><a class="lk" id="d-carp" target="_blank" rel="noopener"></a><button class="lk" title="Editar el nombre, el estado o el contrato" onclick="editarInv(SEL.id)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>Editar</button><button class="btn primary ico" title="Cargar un gasto sin comprobante" aria-label="Cargar un gasto sin comprobante" onclick="editar(null)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button></div>
       <div class="kpis" id="d-kpis"></div>
       <div id="d-aviso"></div>
       <div class="dos"><div class="card"><h3 id="g1-t"></h3><div class="graf" id="g1"></div></div><div class="card"><h3 id="g2-t"></h3><div class="graf" id="g2"></div></div></div>
@@ -893,6 +893,7 @@ let DATOS = {
   async inversiones(){ const { data, error } = await sb.from('capex_inversiones_v').select('*'); if (error) throw error; return data; },
   async comprobantes(inv){ let R = [], d = 0; for (;;) { const { data, error } = await sb.from('capex_comprobantes_v').select('*').eq('inversion_id', inv).order('id').range(d, d + 999); if (error) throw error; R = R.concat(data); if (data.length < 1000) return R; d += 1000; } },
   async guardar(row){ const { data, error } = await sb.rpc('capex_guardar', { p: row }); if (error) throw error; return data; },
+  async guardarInv(row){ const { data, error } = await sb.rpc('capex_guardar_inversion', { p: row }); if (error) throw error; return data; },
   async leer(file, inv){   // el PDF queda en el depósito y el lector de la oficina lo lee
     const ruta = inv + '/' + crypto.randomUUID() + '.pdf'; const s = await sb.storage.from('capex').upload(ruta, file, { contentType: 'application/pdf' }); if (s.error) throw s.error;
     const { data: id, error } = await sb.rpc('capex_encolar', { p_inversion: inv, p_archivo: file.name, p_ruta: ruta }); if (error) throw error;
@@ -911,7 +912,7 @@ function resumen(L){
   const ars = P.reduce((s, p) => s + p.ars, 0), usd = P.reduce((s, p) => s + p.usd, 0), a = P[0].fecha, z = P[P.length - 1].fecha;
   return { ars, usd, n: L.filter(vale).length, desde: a, hasta: z, dias: dias(a, z), P };
 }
-const meses = d => num(d / 30.44, 1);
+const meses = d => d == null ? '—' : num(d / 30.44, 1);
 function diasPuesta(P, hasta){ const t = P.reduce((s, p) => s + p.usd, 0); return t ? P.reduce((s, p) => s + p.usd * Math.max(0, dias(p.fecha, hasta)), 0) / t : 0; }
 
 // ═══ Inicio ═══
@@ -920,9 +921,10 @@ async function init(){
   document.addEventListener('click', e => { const b = e.target.closest('[data-mon] button'); if (b) { MON = b.dataset.m; localStorage.setItem('capex-mon', MON); pintar(); } });
   prepararZona(); let t; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => { if (SEL) graficos(); }, 200); });
   try { INV = await DATOS.inversiones(); } catch (e) { return avisarErr(e, 'No pude leer las inversiones'); }
-  const op = INV.map(v => `<option value="${v.id}">${esc(v.proyecto)} · ${esc(v.nombre)}</option>`).join(''); $('#d-sel').innerHTML = op; $('#c-sel').innerHTML = op;
+  opcionesInv();
   const id = +(location.hash.match(/^#inv=(\d+)/) || [])[1]; pintar(); pintarCargar(); if (id) abrirInv(id); traerLecturas();
 }
+function opcionesInv(){ const op = INV.map(v => `<option value="${v.id}">${esc(v.proyecto)} · ${esc(v.nombre)}</option>`).join(''); ['#d-sel', '#c-sel'].forEach(q => { const e = $(q), a = e.value; e.innerHTML = op; if (INV.some(v => v.id === +a)) e.value = a; }); }
 function onTab(k){ if (k === 'detalle' && !SEL && INV.length) abrirInv((INV.find(v => v.estado === 'en_curso') || INV[0]).id); if (k === 'cargar') pintarCargar(); }
 function pintar(){ document.querySelectorAll('[data-mon] button').forEach(b => b.classList.toggle('on', b.dataset.m === MON)); pintarProyectos(); if (SEL) pintarDetalle(); }
 const kpi = (t, v, s, f) => `<div class="kpi${f ? ' fuerte' : ''}"><div class="t">${t}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
@@ -931,8 +933,8 @@ const kpi = (t, v, s, f) => `<div class="kpi${f ? ' fuerte' : ''}"><div class="t
 function pintarProyectos(){
   const U = INV.reduce((s, v) => s + v.usd, 0), cur = INV.filter(v => v.estado === 'en_curso'), may = [...INV].sort((a, b) => b.usd - a.usd)[0]; if (!may) return;
   const uc = cur.reduce((s, v) => s + v.usd, 0), con = INV.filter(v => v.dias != null);
-  $('#p-kpis').innerHTML = kpi('Invertido en total', 'US$ ' + num(U), `${INV.length} inversiones desde ${INV.map(v => v.desde).sort()[0].slice(0, 4)}`, 1) + kpi('En curso', 'US$ ' + num(uc), cur.map(v => esc(v.proyecto)).join(', ') || 'Ninguna') + kpi('La más grande', 'US$ ' + num(may.usd), esc(may.proyecto) + ' · ' + esc(may.nombre)) + kpi('Duración promedio', meses(con.reduce((s, v) => s + v.dias, 0) / con.length) + ' meses', 'del primer al último pago');
-  $('#p-curso').innerHTML = cur.map(v => `<button class="pcard en_curso" onclick="abrirInv(${v.id})"><div class="n">${esc(v.proyecto)}<span class="chip obra">En curso</span></div><div class="c">${esc(v.nombre)} · ${v.n} comprobantes</div><div class="i">${monT() + num(val(v))}</div><div class="p">${MON === 'usd' ? '$ ' + num(v.ars) : 'US$ ' + num(v.usd)} · ${meses(v.dias)} meses (${fmtF(v.desde)} al ${fmtF(v.hasta)})</div></button>`).join('');
+  $('#p-kpis').innerHTML = kpi('Invertido en total', 'US$ ' + num(U), `${INV.length} inversiones desde ${(INV.map(v => v.desde).filter(Boolean).sort()[0] || hoyAR()).slice(0, 4)}`, 1) + kpi('En curso', 'US$ ' + num(uc), cur.map(v => esc(v.proyecto)).join(', ') || 'Ninguna') + kpi('La más grande', 'US$ ' + num(may.usd), esc(may.proyecto) + ' · ' + esc(may.nombre)) + kpi('Duración promedio', meses(con.length ? con.reduce((s, v) => s + v.dias, 0) / con.length : null) + ' meses', 'del primer al último pago');
+  $('#p-curso').innerHTML = cur.map(v => `<button class="pcard en_curso" onclick="abrirInv(${v.id})"><div class="n">${esc(v.proyecto)}<span class="chip obra">En curso</span></div><div class="c">${esc(v.nombre)} · ${v.n} comprobantes</div><div class="i">${monT() + num(val(v))}</div><div class="p">${v.n ? `${MON === 'usd' ? '$ ' + num(v.ars) : 'US$ ' + num(v.usd)} · ${meses(v.dias)} meses (${fmtF(v.desde)} al ${fmtF(v.hasta)})` : 'Todavía no hay comprobantes'}</div></button>`).join('');
   $('#p-tabla tbody').innerHTML = INV.map(v => `<tr onclick="abrirInv(${v.id})"><td><b>${esc(v.proyecto)}</b></td><td>${esc(v.nombre)}</td><td><span class="chip ${v.estado === 'en_curso' ? 'obra' : 'ok'}">${v.estado === 'en_curso' ? 'En curso' : 'Terminada'}</span></td><td>${fmtF(v.desde)}</td><td>${fmtF(v.hasta)}</td><td class="num">${meses(v.dias)}</td><td class="num">${v.n}</td><td class="num">${num(v.ars)}</td><td class="num"><b>${num(v.usd)}</b></td></tr>`).join('');
 }
 
@@ -946,7 +948,7 @@ function pintarDetalle(){
   const v = SEL, R = resumen(COM), hoy = hoyAR(), fin = v.estado === 'en_curso' ? hoy : R.hasta;
   $('#d-nom').textContent = v.proyecto + ' · ' + v.nombre;
   const a = $('#d-carp'); a.style.display = v.carpeta ? '' : 'none'; if (v.carpeta) { a.href = enlace(v.carpeta); a.innerHTML = I.carpeta + 'Carpeta'; }
-  if (!R.n) { $('#d-kpis').innerHTML = kpi('Invertido', '—', 'Todavía no hay comprobantes', 1); ['#g1', '#g2', '#b-prov', '#b-clase', '#b-fecha', '#d-aviso', '#g1-t', '#g2-t'].forEach(q => $(q).innerHTML = ''); $('#d-tabla tbody').innerHTML = ''; return; }
+  if (!R.n) { $('#d-kpis').innerHTML = kpi('Invertido', '—', 'Todavía no hay comprobantes: cargalos con la flecha de arriba', 1); ['#g1', '#g2', '#b-prov', '#b-clase', '#b-fecha', '#d-aviso', '#g1-t', '#g2-t'].forEach(q => $(q).innerHTML = ''); $('#d-tabla tbody').innerHTML = ''; return; }
   $('#d-kpis').innerHTML = kpi('Invertido (neto, sin IVA)', monT() + num(val(R)), MON === 'usd' ? '$ ' + num(R.ars) : 'US$ ' + num(R.usd), 1)
     + kpi('Tiempo de inversión', meses(R.dias) + ' meses', `${fmtF(R.desde)} al ${fmtF(R.hasta)}`)
     + kpi('La plata lleva puesta', meses(diasPuesta(R.P, fin)) + ' meses', v.estado === 'en_curso' ? 'en promedio, hasta hoy' : 'en promedio, hasta el último pago')
@@ -985,6 +987,24 @@ function columnas(el, M){
   el.innerHTML = `<svg viewBox="0 0 ${k.W} ${k.H}" role="img" aria-label="Pagos por mes">${k.base}${M.map(([m, v], i) => { const x = k.L + a * i + (a - w) / 2, h = Math.max(0, k.yy(0) - k.yy(Math.max(0, v))), r = Math.min(4, h, w / 2), y0 = k.yy(0); return (h ? `<path d="M${x},${y0}v${-(h - r)}q0,${-r} ${r},${-r}h${w - 2 * r}q${r},0 ${r},${r}v${h - r}z" fill="var(--primary)"/>` : '') + `<rect data-i="${i}" x="${k.L + a * i}" y="${k.T}" width="${a}" height="${k.H - k.B - k.T}" fill="transparent"/>` + (i % sal ? '' : `<text x="${x + w / 2}" y="${k.H - 6}" text-anchor="middle">${mesT(m)}</text>`); }).join('')}</svg><div class="tip"></div>`;
   el.onpointermove = e => { const i = e.target.dataset && e.target.dataset.i; if (i == null) return tip(el); const [m, v] = M[i], f = el.clientWidth / k.W; tip(el, (k.L + a * i + a / 2) * f, k.yy(Math.max(0, v)) * f, `${mesT(m)}<br><b>${monT() + num(v)}</b>`); };
   el.onpointerleave = () => tip(el);
+}
+
+// ═══ Ficha de la inversión (nueva o editar) ═══
+function editarInv(id){
+  const v = id ? INV.find(x => x.id === id) : { proyecto: '', nombre: '', estado: 'en_curso' }, L = [...new Set(INV.map(x => x.proyecto))].sort();
+  cerrarOv(); const o = document.createElement('div'); o.id = 'ov';
+  o.innerHTML = `<div class="box" role="dialog" aria-modal="true"><div class="fbar"><h3>${id ? 'Editar inversión' : 'Nueva inversión'}</h3><button onclick="cerrarOv()" title="Cerrar" aria-label="Cerrar">${I.x}</button></div><div class="fcu">
+    <div class="sec"><h4><i>1</i>Qué es</h4><div class="g"><label class="ancha">Local<input id="v-proy" list="v-locales" placeholder="Elegí uno o escribí uno nuevo" value="${esc(v.proyecto)}"><datalist id="v-locales">${L.map(x => `<option value="${esc(x)}">`).join('')}</datalist></label><label class="ancha">Nombre de la inversión<input id="v-nom" placeholder="Por ejemplo: Contrato 2027–2030" value="${esc(v.nombre)}"></label><label>Estado<select id="v-est"><option value="en_curso"${v.estado === 'en_curso' ? ' selected' : ''}>En curso</option><option value="terminada"${v.estado === 'terminada' ? ' selected' : ''}>Terminada</option></select></label></div></div>
+    <div class="sec"><h4><i>2</i>Contrato (si hay)</h4><div class="g"><label>Desde<input type="date" id="v-d" value="${v.contrato_desde || ''}"></label><label>Hasta<input type="date" id="v-h" value="${v.contrato_hasta || ''}"></label></div><div class="mini" style="color:#334155">El tiempo de inversión no sale de acá: se cuenta del primer al último pago.</div></div>
+    <div class="fpie"><span class="sp"></span><button class="btn" onclick="cerrarOv()">Cancelar</button><button class="btn primary" id="v-ok">${id ? 'Guardar' : 'Crear'}</button></div></div></div>`;
+  document.body.appendChild(o); if (!id) $('#v-proy').focus();
+  $('#v-ok').onclick = async () => {
+    const proy = $('#v-proy').value.trim(), nom = $('#v-nom').value.trim(), d = $('#v-d').value, h = $('#v-h').value, bajo = s => s.toLowerCase();
+    if (!proy) return toast('Falta el local', 'error'); if (!nom) return toast('Falta el nombre de la inversión', 'error'); if (d && h && h < d) return toast('El contrato termina antes de empezar', 'error');
+    if (INV.some(x => x.id !== id && bajo(x.proyecto) === bajo(proy) && bajo(x.nombre) === bajo(nom))) return toast('Ya hay una inversión con ese local y ese nombre', 'error');
+    $('#v-ok').disabled = true;
+    try { const n = await DATOS.guardarInv({ id: id || null, proyecto: L.find(x => bajo(x) === bajo(proy)) || proy, nombre: nom, estado: $('#v-est').value, contrato_desde: d || null, contrato_hasta: h || null }); cerrarOv(); toast(id ? 'Guardado' : 'Inversión creada', 'success'); INV = await DATOS.inversiones(); opcionesInv(); pintar(); await abrirInv(n); } catch (e) { avisarErr(e, 'No se pudo guardar'); const b = $('#v-ok'); if (b) b.disabled = false; }
+  };
 }
 
 // ═══ Ficha del comprobante ═══
@@ -1059,7 +1079,7 @@ function pintarCargar(){
 }
 
 </script>
-<script src="manual.js?v=1"></script>
+<script src="manual.js?v=2"></script>
 <script src="adorno-tablas.js?v=cae6bdbf"></script>
 </body>
 </html>
